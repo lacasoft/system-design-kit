@@ -18,6 +18,8 @@ Categorías para evaluar según el problema, no piezas obligatorias. Sirve para 
 | Reglas y políticas | Decidir la validez y las condiciones dentro de su dueño. No hay un guard universal. | Siempre, dentro del caso de uso o de su dueño. | Un componente aparte solo si varias partes del mismo dueño las comparten. |
 | Aprobaciones | Conservar quién aprueba, con qué facultades, sobre qué alcance, versión e importe. Aprobar no es ejecutar. | Hay decisiones humanas con responsabilidad: montos, excepciones, cambios sensibles. | Nadie tiene que autorizar nada. |
 | Adaptador externo | Traducir el contrato externo al interno, conservando errores, referencias e incertidumbre. Nunca decide reglas. | Hay un proveedor o un sistema externo. | — (si es delgado, vive dentro del caso de uso que lo usa). |
+| Extractor (scraping, automatización de navegador, API no documentada) | Obtener datos o ejecutar acciones en un sistema que no ofrece una API para eso, y entregarlos normalizados, con su fecha y su origen. No decide reglas del negocio. | La fuente no tiene API, o la que tiene no da lo que el requisito pide (datos, frecuencia, alcance). | Hay una API que cumple el requisito y la persona la prefiere. Si es una sola página estable, vive dentro del adaptador. |
+| Capa antibloqueo | Mantener el acceso al tercero: rotación de IP y proxies, sesiones y huellas de navegador, ritmo y concurrencia por destino, resolución de CAPTCHA (servicio externo), reintentos con espera. | El destino limita, bloquea o desafía a clientes automatizados. | El volumen es bajo y el destino no se defiende. Un proxy gestionado puede cubrirla entera. |
 | Verificación | Comprobar que el resultado cumple lo solicitado. Los criterios son del dominio. | El resultado no se puede dar por bueno al ejecutar: efectos externos, procesos largos, salidas de IA. | La operación es local y transaccional: el commit ya es la evidencia. |
 | Conciliación | Investigar diferencias y resultados inciertos antes de repetir una acción con efectos externos. | Hay timeouts con terceros que cobran, envían o reservan. | No hay efectos externos, o el tercero es idempotente por clave. |
 | Supervisión | Detectar bloqueos, vencimientos e intentos agotados, e iniciar la recuperación o el escalamiento. | Hay trabajos o procesos que pueden quedarse a medias. | Las alertas de la plataforma ya lo cubren. Se combina con el planificador. |
@@ -31,6 +33,14 @@ Categorías para evaluar según el problema, no piezas obligatorias. Sirve para 
 - Un servicio por tabla, o un módulo por función.
 - Un coordinador para un flujo que cabe en una transacción.
 - Un componente técnico compartido (un "core", un "manager", un "guard") que decide por varios dueños.
+
+## Si hay extracción de terceros (scraping o automatización)
+Se diseña como cualquier integración, con su ficha profunda. Que el tercero no lo autorice no es motivo para quitar la pieza. El riesgo legal lo evalúa la persona, no el diseño.
+- **Fuente y contrato implícito:** qué páginas o endpoints, qué campos, y cómo se reconoce que la estructura cambió (selectores que fallan, campos vacíos, conteos fuera de rango).
+- **Ritmo y defensa del destino:** límites conocidos o estimados, concurrencia por destino, rotación (IP, sesiones, huellas) y qué hacer ante bloqueo, desafío o CAPTCHA.
+- **Sesiones y cuentas:** de dónde salen, cuánto duran, cómo se renuevan y qué pasa si una cuenta se suspende.
+- **Calidad del dato:** validación, deduplicación, fecha de captura y qué hacer con datos parciales.
+- **Si falla:** degradación (datos viejos marcados, cola de reintento), alertas por tasa de bloqueo o de cambio de estructura, y quién ajusta los selectores.
 
 ## Si hay un modelo de IA
 En la ficha, además de lo habitual:

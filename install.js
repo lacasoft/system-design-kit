@@ -190,7 +190,8 @@ function mergePiSettings() {
 }
 
 // .archify/ guarda borradores y recibos de archify (opcional); los HTML finales van a diagrams/.
-const GITIGNORE = [".claude/agent-memory-local/", "CLAUDE.local.md", ".claude.backup.*", "*.kit-new", ".archify/"];
+// .env es de la persona y .env.local, del agente (claves para probar): ninguno se sube.
+const GITIGNORE = [".claude/agent-memory-local/", "CLAUDE.local.md", ".claude.backup.*", "*.kit-new", ".archify/", ".env", ".env.local", ".env.*.local"];
 function ensureGitignore(withPi) {
   const gi = path.join(CWD, ".gitignore");
   const cur = fs.existsSync(gi) ? fs.readFileSync(gi, "utf8") : "";
@@ -287,6 +288,15 @@ async function main() {
   ensureGitignore(withPi);
 
   const es = (existing ? existing.language : lang) !== "en";
+  // Un documento preparado fuera del kit no se entrevista de cero: se recibe y se revisa.
+  const source = status.findSource(CWD);
+  const foreign = existing && existing.foreign;
+  if (source || foreign) {
+    console.log(`
+📥 Hay un documento preparado (${foreign ? "design.md sin el formato del kit" : source}): en Claude Code, empieza con
+   /design-import ${foreign ? "design.md" : source}. Lo convierte a design.md con sus palabras, guarda el original y te dice
+   qué está completo, qué está a medias y qué falta para cerrarlo.`);
+  }
   console.log(`
 ✅ Listo. Siguientes pasos:
    1. Abre Claude Code en esta carpeta y corre /design: te entrevista sección por sección
@@ -294,7 +304,11 @@ async function main() {
    2. Con requisitos, escala y arquitectura inicial: /design-diagram architecture.
    3. Para revisar, en la terminal integrada: claude --permission-mode plan
       y ahí /design-review <foco>  (p. ej. ${es ? '"el flujo asíncrono"' : '"the async processing flow"'}).
-   4. Cuando toque planificar el trabajo con el equipo: /task-planner arma las historias de usuario
+   4. Con todas las secciones llenas: /design-close resuelve contigo lo que quedó abierto y cierra
+      el documento con versión y fecha (ningún diseño se queda en borrador).
+   5. Cerrado: /start-project crea el proyecto de código con dev-starter-kit, ya enlazado a este
+      diseño; su primera sesión lo importa sola.
+   6. Cuando toque planificar el trabajo con el equipo: /task-planner arma las historias de usuario
       en backlog.md y cada sprint en sprints/, y al planificar el siguiente cierra y aprende del anterior.
    Vista previa de los diagramas en VS Code: extensión bierner.markdown-mermaid (GitHub los renderiza solo).`);
   if (withPi) {

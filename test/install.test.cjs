@@ -26,7 +26,28 @@ test("instala la capa, CLAUDE.md y design.md en español por defecto", () => {
   assert.match(leer(dir, "design.md"), /^# Acortador de URLs — System Design$/m);
   assert.match(leer(dir, ".gitignore"), /CLAUDE\.local\.md/);
   assert.match(leer(dir, ".gitignore"), /^\.archify\/$/m, "borradores y recibos de archify fuera del repo");
+  for (const f of [".env", ".env.local", ".env.*.local"]) assert.ok(leer(dir, ".gitignore").split("\n").includes(f), `${f} fuera del repo`);
+  for (const s of ["design-import", "design-close", "start-project"]) assert.ok(fs.existsSync(path.join(dir, ".claude/skills", s, "SKILL.md")), s);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test(".env no se lee ni se edita; .env.local sí", () => {
+  const dir = carpeta();
+  instalar(dir);
+  const { allow, deny } = JSON.parse(leer(dir, ".claude/settings.json")).permissions;
+  for (const r of ["Read(./.env)", "Edit(./.env)", "Read(./.env.production)", "Edit(./.env.production)"]) assert.ok(deny.includes(r), r);
+  assert.ok(!deny.some((r) => /\.env\.(local|\*)/.test(r)), "nada en deny alcanza a .env.local");
+  assert.ok(allow.includes("Edit(./.env.local)"));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("con un system.md en la carpeta, propone /design-import", () => {
+  const dir = carpeta();
+  fs.writeFileSync(path.join(dir, "system.md"), "# Mi sistema\n");
+  assert.match(instalar(dir), /Hay un documento preparado \(system\.md\)[\s\S]*\/design-import system\.md/);
+  const vacia = carpeta();
+  assert.doesNotMatch(instalar(vacia), /Hay un documento preparado/, "sin documento, no lo menciona");
+  for (const d of [dir, vacia]) fs.rmSync(d, { recursive: true, force: true });
 });
 
 test("--lang en genera el documento en inglés", () => {

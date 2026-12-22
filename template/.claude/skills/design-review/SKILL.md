@@ -27,7 +27,7 @@ Las rutas de esta skill (`./design.md`, `.claude/…`, `diagrams/`) son relativa
 Cierra con una línea: cuál atacar primero y por qué.
 
 ## Lentes (qué buscar)
-- **fallas**: dependencia caída o lenta, reintentos sin backoff, timeouts encadenados, mensajes duplicados o perdidos, cola envenenada, procesos a medias sin compensación, resultado incierto tras un timeout que se reintenta sin comprobar si ya ocurrió, aprobación sobre información vieja, caso sin responsable ni plazo, trabajo pendiente que se pierde o se duplica tras un reinicio.
+- **fallas**: dependencia caída o lenta, reintentos sin backoff, un tercero extraído por scraping o automatización que cambia su estructura, bloquea, limita o desafía (sin detección del cambio ni rotación), timeouts encadenados, mensajes duplicados o perdidos, cola envenenada, procesos a medias sin compensación, resultado incierto tras un timeout que se reintenta sin comprobar si ya ocurrió, aprobación sobre información vieja, caso sin responsable ni plazo, trabajo pendiente que se pierde o se duplica tras un reinicio.
 - **escala**: partición caliente, fan-out, N+1, límites de conexiones, una pieza que no escala horizontalmente, caché fría tras un despliegue.
 - **consistencia**: doble escritura sin outbox, orden de eventos, lectura tras escritura, condiciones de carrera, idempotencia ausente.
 - **seguridad**: autorización por objeto, aislamiento entre tenants, abuso y rate limiting, datos sensibles en logs o colas.
@@ -42,6 +42,7 @@ Sin lente, usa la que mejor encaje con el foco (para un flujo asíncrono, **fall
 - **No modifiques archivos.** En plan mode o en `pi --review` no puedes, y fuera de ellos tampoco lo hagas sin que te lo pidan.
 - **En plan mode o en `pi --review`, la revisión es la respuesta**, no un plan de cambios. No prepares un plan para registrar ni aplicar nada si la persona no lo pidió: entrega los hallazgos y termina preguntando cuáles acepta. Solo cuando pida registrar o aplicar, eso sí es el plan que ella aprueba.
 - Nada de consejos genéricos ("añade monitoreo") sin el escenario concreto que previenen.
+- **Un patrón no es un hallazgo.** Scraping, automatización, APIs no documentadas o técnicas antibloqueo son decisiones de la persona: revisas si **funcionan y aguantan**, no si deberían existir. Su fragilidad (bloqueo, cambio de estructura, sesiones) sí es un hallazgo, con su mitigación técnica. El riesgo legal o de términos de servicio no entra, salvo que la persona lo pida.
 - Respeta *fuera de alcance*: no lo traigas de vuelta como hallazgo.
 - Si un requisito es ambiguo y cambia la conclusión, pregunta en lugar de suponer.
 - Conciso: cada hallazgo cabe en una pantalla.
