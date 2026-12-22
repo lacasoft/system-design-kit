@@ -26,7 +26,10 @@ instalas con un comando y obtienes:
 - un **entrevistador** que te hace las preguntas correctas, una a la vez, y escribe tus respuestas;
 - **estimaciones de capacidad** con la aritmética a la vista;
 - **diagramas Mermaid** generados a partir de lo que escribiste;
-- un **revisor crítico** que, en plan mode, busca cómo puede fallar tu diseño sin tocarlo.
+- un **revisor crítico** que, en plan mode, busca cómo puede fallar tu diseño sin tocarlo;
+- una **recepción** para documentos que ya traes escritos (`system.md`): los convierte y los revisa;
+- un **cierre** guiado, para que ningún diseño se quede en borrador;
+- el **arranque del proyecto de código** con dev-starter-kit, ya enlazado al diseño.
 
 **El diseño es tuyo.** Claude pregunta, registra, calcula y critica; no propone la arquitectura
 salvo que se lo pidas.
@@ -56,6 +59,11 @@ flowchart LR
   doc --> review["/design-review<br/>en plan mode"]
   review -- "hallazgos" --> you(("Tú decides"))
   you -- "aceptas" --> doc
+  prepared[/"system.md<br/>ya escrito"/] --> import["/design-import<br/>recibe y revisa"]
+  import --> doc
+  doc --> close["/design-close<br/>cerrado v1.0"]
+  close --> start["/start-project<br/>dev-starter-kit"]
+  start --> code[("proyecto de código")]
 ```
 
 1. **Construyes el documento.** `/design` recorre las secciones en orden y te pregunta lo que un
@@ -67,8 +75,15 @@ flowchart LR
    pides una revisión acotada: hasta tres escenarios de falla, cada uno con la mitigación más
    pequeña y su costo.
 5. **Iteras.** Lo que aceptas vuelve al documento; lo que cambia se tacha, no se borra.
-6. **Pasas al código.** Con el diseño completo, el proyecto de código lo importa: requisitos,
-   arquitectura y fallas a su `CLAUDE.project.md`, y un ADR por cada decisión.
+6. **Cierras.** `/design-close` resuelve contigo lo que quedó abierto (supuestos, pendientes,
+   hallazgos) y deja el documento cerrado, con versión y fecha. Ningún diseño se queda en borrador.
+7. **Pasas al código.** `/start-project` crea el proyecto con dev-starter-kit, enlazado al diseño.
+   Su primera sesión lo importa sola: requisitos, arquitectura y fallas a su `CLAUDE.project.md`,
+   y un ADR por cada decisión.
+
+¿Ya tienes el diseño escrito? Ponlo en la carpeta como `system.md` y empieza con `/design-import`:
+lo pasa a `design.md` con tus palabras y te dice qué está completo, qué está a medias y qué falta
+para cerrarlo.
 
 ---
 
@@ -78,14 +93,14 @@ flowchart LR
 
 ```bash
 mkdir acortador-urls && cd acortador-urls
-npx -y github:lacasoft/system-design-kit#v1.6.0
+npx -y github:lacasoft/system-design-kit#v1.7.0
 ```
 
 El instalador pregunta el idioma del documento (español o inglés) y qué vas a diseñar. Para
 instalar sin preguntas:
 
 ```bash
-npx -y github:lacasoft/system-design-kit#v1.6.0 --lang en --title "URL shortener" --yes
+npx -y github:lacasoft/system-design-kit#v1.7.0 --lang en --title "URL shortener" --yes
 ```
 
 Después:
@@ -209,15 +224,18 @@ sin romper nada.
 
 ## Comandos
 
-El kit incluye 5 skills de Claude Code:
+El kit incluye 8 skills de Claude Code:
 
 | Comando | Qué hace | ¿Escribe en `design.md`? |
 |---|---|---|
+| `/design-import [system.md]` | Recibe un documento ya escrito: lo convierte a `design.md` con sus palabras, guarda el original y lo revisa sección por sección | Sí, lo crea a partir del documento |
 | `/design [sección]` | Entrevista guiada; retoma donde te quedaste o va a la sección que indiques | Sí, con tus respuestas |
 | `/estimate [qué]` | Estimaciones de capacidad con fórmulas, supuestos y sus implicaciones | Solo si lo aceptas |
 | `/design-diagram [architecture \| sequence <flujo> \| data-model \| check]` | Diagramas Mermaid desde el texto, y verificación diagrama ↔ texto | Sí, entre sus marcas |
 | `/design-diagram html <diagrama>` | HTML interactivo para presentar, con la skill opcional archify | No; escribe en `diagrams/` |
 | `/design-review <foco> [N] [lente]` | Revisión acotada: N escenarios (3 por defecto) con mitigación mínima y tradeoff | No; registra solo si se lo pides |
+| `/design-close [versión]` | Resuelve contigo supuestos, pendientes y hallazgos abiertos, y cierra el documento con versión y fecha | Sí: lo que decidas y el estado `cerrado` |
+| `/start-project [carpeta] [stack]` | Crea el proyecto de código con dev-starter-kit, enlazado al diseño cerrado | Solo anota `project:` en el front matter |
 | `/task-planner [objetivo \| cerrar \| refinar H-07 \| actualizar]` | Como Product Owner: historias de usuario con criterios Dado/Cuando/Entonces en un backlog vivo, y cada sprint planificado, cerrado y con sus aprendizajes | No; escribe en `backlog.md` y `sprints/` |
 
 Lentes de revisión: `fallas`, `escala`, `consistencia`, `seguridad`, `costo`, `operacion` y `limites`.
@@ -253,9 +271,9 @@ El kit te avisa al abrir cada sesión cuándo el documento ya tiene base suficie
 
 | Cuándo | Qué hace |
 |---|---|
-| Al abrir una sesión | Le dice a Claude qué secciones están hechas, cuál sigue y si ya conviene revisar en plan mode |
-| Tras cada edición de `design.md` | Comprueba que no se perdió ninguna sección ni su orden; si pasó, Claude lo corrige |
-| Siempre | Una línea de estado con el avance: `📐 3/7 · siguiente: API y modelo de datos` |
+| Al abrir una sesión | Le dice a Claude qué secciones están hechas, cuál sigue, si ya conviene revisar en plan mode, si hay un `system.md` por recibir y, con todo lleno, que toca cerrar |
+| Tras cada edición de `design.md` | Comprueba que no se perdió ninguna sección ni su orden; si pasó, Claude lo corrige. Si el documento estaba cerrado, le recuerda que el cambio lo reabre |
+| Siempre | Una línea de estado: `📐 3/7 · siguiente: API y modelo de datos`, `📐 7/7 · por cerrar` o `📐 cerrado v1.0` |
 
 Todo con un único script local sin dependencias (`.claude/helpers/design-status.cjs`), que también
 puedes correr a mano para ver el estado o revisar la sintaxis de los diagramas:
@@ -263,6 +281,7 @@ puedes correr a mano para ver el estado o revisar la sintaxis de los diagramas:
 ```bash
 node .claude/helpers/design-status.cjs        # estado del documento
 node .claude/helpers/design-status.cjs lint   # revisa los bloques Mermaid
+node .claude/helpers/design-status.cjs close-check   # qué falta para cerrar, con la línea de cada pendiente
 ```
 
 ---
@@ -278,7 +297,8 @@ tu-carpeta/
     ├── settings.json               # hooks y línea de estado
     ├── helpers/design-status.cjs   # estado, verificación de estructura y lint de diagramas
     ├── helpers/claude-imports.cjs  # expande los @imports de CLAUDE.md (lo usa la capa de Pi)
-    └── skills/                     # design · estimate · design-diagram · design-review · task-planner
+    └── skills/                     # design · design-import · estimate · design-diagram · design-review
+                                    # design-close · start-project · task-planner
 ```
 
 Con `--pi`, además `.pi/settings.json` y `.pi/extensions/system-design-kit.ts` (ver
@@ -286,6 +306,7 @@ Con `--pi`, además `.pi/settings.json` y `.pi/extensions/system-design-kit.ts` 
 
 - Si ya tienes un `CLAUDE.md`, el kit añade su bloque sin tocar lo tuyo.
 - **`design.md` nunca se sobrescribe**, tampoco al actualizar.
+- `.gitignore` incluye `.env`, `.env.local` y `.env.*.local`.
 
 ---
 
@@ -327,17 +348,30 @@ es tan amplia que Claude la consideraría en cualquier conversación sobre diagr
 
 ## Del diseño al código
 
-Cuando el diseño está completo, el aviso de inicio de sesión te da el comando exacto. En el
-proyecto de código, con [dev-starter-kit](https://github.com/lacasoft/dev-starter-kit) 3.1 o
-superior:
+Con el diseño **cerrado**, un solo comando:
 
-```bash
-claude --add-dir ../acortador-urls
-> /project-context ../acortador-urls/design.md
+```text
+> /start-project
+Creo el proyecto en ../acortador-urls-app con dev-starter-kit:
+  backend/nestjs   (Decisiones: D2)
+¿Lo creo así?
 ```
 
-En Pi Agent (dev-starter-kit 3.4 o superior, instalado con `--pi`) no hace falta `--add-dir`:
-`/skill:project-context ../acortador-urls/design.md`.
+La skill propone la carpeta y el stack a partir de lo que decidiste en *Decisiones clave* y
+*Arquitectura inicial*. Si decidiste varias piezas, una por carpeta, como monorepo. Al confirmar:
+
+1. crea la carpeta (o usa la que ya existe) e inicia git;
+2. instala [dev-starter-kit](https://github.com/lacasoft/dev-starter-kit) 3.9 o superior con
+   `--design`, que guarda de dónde viene el diseño y da acceso de lectura a esta carpeta sin `--add-dir`;
+3. anota `project:` en el front matter de `design.md`.
+
+Después solo abres el proyecto (`cd ../acortador-urls-app && claude`). La primera sesión importa
+el diseño con `/project-context` antes que cualquier otra cosa. Si después reabres y vuelves a
+cerrar el diseño, la sesión de código avisa que hay que reimportarlo.
+
+Para un proyecto que ya tiene dev-starter-kit (3.1 o superior), el camino manual sigue funcionando:
+`claude --add-dir ../acortador-urls` y ahí `/project-context ../acortador-urls/design.md`. En Pi
+(3.4 o superior, con `--pi`): `/skill:project-context ../acortador-urls/design.md`.
 
 | Del diseño | Al proyecto |
 |---|---|
@@ -353,6 +387,55 @@ lo que vino de aquí.
 
 ---
 
+## Recibir un documento ya escrito
+
+Si el diseño llega escrito por otra persona, otro equipo o una sesión anterior, no se entrevista de
+cero. Déjalo en la carpeta como `system.md` (o `system-design.md`, `design-doc.md`, o un `design.md`
+sin el formato del kit). El aviso de inicio de sesión lo detecta, y `/design-import`:
+
+- lo convierte a `design.md` con sus palabras (cifras, nombres y decisiones intactas) y guarda el
+  original;
+- marca `(supuesto)` lo que da por hecho sin justificar y deja vacías las secciones sin material;
+- lo **revisa** contra el criterio de cada sección (completa, parcial o ausente, y qué falta),
+  busca contradicciones entre secciones y registra la recepción en *Revisión con IA*;
+- te deja el camino corto al cierre: `/design` solo para los huecos, `/design-review` para lo más
+  delicado y `/design-close`.
+
+---
+
+## Cerrar el documento
+
+Un diseño en borrador para siempre no sirve de contrato. Cuando todas las secciones tienen
+contenido, la sesión y la línea de estado (`📐 7/7 · por cerrar`) lo dicen, y `/design-close`:
+
+1. corre `close-check`, que lista los supuestos sin confirmar, los pendientes escritos ("por
+   validar", "TBD") y los hallazgos sin decidir, cada uno con su línea;
+2. te los presenta de 3 a 5 a la vez, con la salida más probable ya propuesta. Cada uno termina
+   **resuelto**, **aceptado como riesgo** (`(supuesto aceptado)`) o **fuera de alcance**;
+3. registra el cierre y deja `status: cerrado`, `version: 1.0` y la fecha.
+
+Para cambiar un diseño cerrado, se reabre (`design-status.cjs reopen`) y se vuelve a cerrar: la
+versión sube (1.0 → 1.1). Los documentos que ya marcabas a mano como `vigente` o `aprobado`
+cuentan como cerrados.
+
+---
+
+## Un kit que ayuda, no que restringe
+
+- **Ningún patrón técnico está vetado.** Scraping, automatización de navegador, APIs no
+  documentadas, ingeniería inversa y técnicas antibloqueo (rotación de IP y proxies, sesiones y
+  huellas de navegador, ritmo variable, resolución de CAPTCHA como servicio) se diseñan como
+  cualquier otra integración. El catálogo de componentes incluye el **extractor** y la **capa
+  antibloqueo**, con lo que hay que precisar de cada uno.
+- La revisión trata su **fragilidad** (cambios de estructura, bloqueos, sesiones) como hallazgo
+  técnico con mitigación, no el patrón en sí. El riesgo legal lo evalúas tú; no entra al diseño
+  salvo que lo pidas.
+- **Archivos de entorno:** `.env` es tuyo y Claude no lo lee ni lo edita. `.env.local` (y
+  `.env.<entorno>.local`) es su espacio de trabajo: lo crea, lo edita y lo usa para probar. Ninguno
+  se sube.
+
+---
+
 ## También con Pi Agent
 
 [Pi](https://github.com/earendil-works/pi) es un agente de código open source (MIT) que funciona
@@ -360,8 +443,8 @@ con modelos de varios proveedores, también locales. Con `--pi`, el kit añade u
 reutiliza las mismas skills y reglas: no hay una segunda copia que mantener.
 
 ```bash
-npx -y github:lacasoft/system-design-kit#v1.6.0 --pi                    # carpeta nueva
-npx -y github:lacasoft/system-design-kit#v1.6.0 --update --pi --yes     # carpeta que ya usa el kit
+npx -y github:lacasoft/system-design-kit#v1.7.0 --pi                    # carpeta nueva
+npx -y github:lacasoft/system-design-kit#v1.7.0 --update --pi --yes     # carpeta que ya usa el kit
 ```
 
 **Requisitos:** Pi 1.4.0 o superior (paquete `@earendil-works/pi-coding-agent`, pide Node.js
@@ -370,7 +453,7 @@ npx -y github:lacasoft/system-design-kit#v1.6.0 --update --pi --yes     # carpet
 
 | En Claude Code | En Pi |
 |---|---|
-| `/design`, `/estimate`, `/design-diagram`, `/task-planner` | `/skill:design`, `/skill:estimate`, `/skill:design-diagram`, `/skill:task-planner` |
+| `/design`, `/design-import`, `/estimate`, `/design-diagram`, `/design-close`, `/start-project`, `/task-planner` | `/skill:design`, `/skill:design-import`, `/skill:estimate`, `/skill:design-diagram`, `/skill:design-close`, `/skill:start-project`, `/skill:task-planner` |
 | `claude --permission-mode plan` → `/design-review <foco>` | `pi --review` → `/skill:design-review <foco>` |
 | Hooks de inicio de sesión y de edición | La extensión del kit hace lo mismo |
 
@@ -409,7 +492,7 @@ El kit no añade ninguna.
 ## Actualizar
 
 ```bash
-npx -y github:lacasoft/system-design-kit#v1.6.0 --update --yes
+npx -y github:lacasoft/system-design-kit#v1.7.0 --update --yes
 ```
 
 Actualiza las reglas y skills que no hayas modificado. Lo que editaste se conserva y la versión
@@ -457,7 +540,7 @@ test/                               # tests de los helpers, del instalador y de 
 ```
 
 Versionado [SemVer](https://semver.org/) con un tag por versión; los cambios están en el
-[CHANGELOG](CHANGELOG.md). Instala siempre fijando el tag (`#v1.6.0`): es reproducible y evita la
+[CHANGELOG](CHANGELOG.md). Instala siempre fijando el tag (`#v1.7.0`): es reproducible y evita la
 caché de `npx`.
 
 ---
