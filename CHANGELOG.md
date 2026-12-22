@@ -14,7 +14,8 @@ Ningún diseño se queda en borrador, un documento ya escrito se recibe y se rev
 
 ### Added
 - **`/design-close`: cerrar el documento.** Con todas las secciones llenas, la sesión y la línea de estado (`📐 7/7 · por cerrar`) lo proponen.
-  - `design-status.cjs close-check` lista cada supuesto sin confirmar, cada pendiente escrito ("por validar", "por definir", "TBD") y cada hallazgo de revisión sin decidir, con su línea. Lo tachado y lo marcado `(supuesto aceptado)` no cuenta.
+  - `design-status.cjs close-check` lista con su línea cada supuesto sin confirmar, cada propuesta sin aprobar `(propuesto)`, cada pendiente escrito ("por validar", "por definir", "TBD"), cada viñeta de un bloque "Preguntas abiertas" y cada hallazgo cuyo estado dice "pendiente" en cualquier parte ("suscripción pendiente"). No cuenta lo tachado, lo citado como código ni lo aceptado (`(supuesto aceptado)`, `(riesgo aceptado)`, o un bloque de preguntas que declara lo restante como riesgo aceptado). Probado contra un diseño real de 842 líneas: encontró 40 puntos abiertos, contra 27 de la primera versión.
+  - Con un `backlog.md`, la skill también lleva al diseño lo que los sprints dejaron marcado "→ /design".
   - La skill los resuelve con la persona de 3 a 5 por tanda: resuelto, aceptado como riesgo o fuera de alcance.
   - `close` solo cierra sin bloqueos: `status: cerrado` (`closed` en inglés), `version`, `closed` y `updated`. `reopen` vuelve a borrador, y el siguiente cierre sube la versión (1.0 → 1.1).
   - Editar un documento cerrado avisa que el cambio lo reabre, en Claude Code y en Pi.

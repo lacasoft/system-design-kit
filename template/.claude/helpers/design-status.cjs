@@ -183,16 +183,26 @@ function parse(txt) {
 }
 
 // ---------- cierre ----------
-// Lo que sigue abierto en el texto: supuestos sin confirmar, pendientes escritos ("por validar",
-// "TBD") y hallazgos de revisión sin decidir. Lo tachado (~~…~~) y los comentarios no cuentan.
-// Un supuesto que la persona acepta como riesgo se escribe "(supuesto aceptado)" y deja de bloquear.
+// Lo que sigue abierto en el texto:
+//  - supuestos sin confirmar "(supuesto)" y propuestas sin aprobar "(propuesto)";
+//  - pendientes escritos ("por validar", "por definir", "TBD");
+//  - en *AI review*, hallazgos cuyo estado dice "pendiente" en cualquier parte ("suscripción pendiente");
+//  - viñetas de un bloque "Preguntas abiertas" / "Open questions", salvo las resueltas o aceptadas, o
+//    que el bloque declare que lo restante queda como riesgo aceptado.
+// No cuentan lo tachado (~~…~~), los comentarios, el código (`…` y bloques ```) ni lo ya aceptado:
+// "(supuesto aceptado)", "(riesgo aceptado)", "(propuesto; aceptado…)".
 const OPEN = [
   ["supuesto", /\((?:supuesto|assumption)\)/i],
+  ["propuesto", /\((?:propuesto|propuesta|proposed)\)/i],
   ["pendiente", /\b(?:(?:pendiente\s+de|por)\s+(?:validar|confirmar|definir|decidir)|to\s+be\s+(?:validated|confirmed|defined|decided))\b/i],
   // Sin /i: "todo" en español no es un pendiente.
   ["pendiente", /\b(?:TBD|TODO)\b/],
 ];
-const FINDING_OPEN = /\b(?:estado|status):?\**\s*:?\s*\**\s*(?:pendiente|pending)\b/i;
+// El estado de un hallazgo: desde "estado:" (o "status:") hasta el final de la línea.
+const FINDING_STATUS = /\b(?:estado|status)\b\**\s*:([\s\S]*)$/i;
+const STILL_OPEN = /\b(?:pendientes?|pending)\b/i;
+const QUESTIONS_HEADING = /^(#{2,6})\s+.*\b(?:preguntas abiertas|open questions)\b/i;
+const ACCEPTED = /\b(?:riesgo aceptado|riesgos aceptados|aceptad[ao]s? como riesgo|accepted (?:as )?risks?|resuelt[ao]s?|resolved)\b/i;
 
 function openItems(txt) {
   const items = [];
@@ -201,21 +211,51 @@ function openItems(txt) {
   const lines = clean.split("\n");
   const originals = txt.split("\n");
   let inFm = lines[0] === "---";
+  let inCode = false;
   let section = "";
+  let questions = null; // { level, accepted } mientras se está dentro de un bloque de preguntas abiertas
+  const push = (i, kind, line) => items.push({ line: i + 1, kind, text: line.trim() });
   lines.forEach((raw, i) => {
     if (i > 0 && inFm && raw === "---") return void (inFm = false);
     if (inFm) return;
+    if (/^\s*```/.test(raw)) return void (inCode = !inCode);
+    if (inCode) return;
     const marker = (originals[i] || "").trim().match(/^<!-- section:([\w-]+) -->$/);
-    if (marker) section = marker[1];
-    const line = raw.replace(/~~[\s\S]*?~~/g, "");
-    if (!line.trim() || /^_?⏳/.test(line.trim())) return;
-    if (section === "ai-review") {
-      if (FINDING_OPEN.test(line)) items.push({ line: i + 1, kind: "hallazgo", text: line.trim() });
+    if (marker) {
+      section = marker[1];
+      questions = null;
+    }
+    const heading = raw.match(/^(#{1,6})\s/);
+    if (heading) {
+      if (questions && heading[1].length <= questions.level) questions = null;
+      const q = raw.match(QUESTIONS_HEADING);
+      if (q) questions = { level: q[1].length, accepted: false };
       return;
+    }
+    const line = raw.replace(/~~[\s\S]*?~~/g, "").replace(/`[^`\n]*`/g, "");
+    const t = line.trim();
+    if (!t || /^_?⏳/.test(t)) return;
+    const bullet = /^(?:[-*+]|\d+\.)\s/.test(t);
+
+    if (questions) {
+      if (!bullet) {
+        // "Al cierre: lo que sigue abierto queda como riesgo aceptado" cierra el bloque entero.
+        if (ACCEPTED.test(t)) questions.accepted = true;
+        return;
+      }
+      if (!questions.accepted && !ACCEPTED.test(t)) push(i, "pregunta", line);
+      return;
+    }
+    if (section === "ai-review") {
+      const st = t.match(FINDING_STATUS);
+      if (st) {
+        if (STILL_OPEN.test(st[1])) push(i, "hallazgo", line);
+        return;
+      }
     }
     for (const [kind, re] of OPEN) {
       if (re.test(line)) {
-        items.push({ line: i + 1, kind, text: line.trim() });
+        push(i, kind, line);
         break;
       }
     }
@@ -234,6 +274,8 @@ function closeCheck(st, txt) {
   const open = openItems(txt);
   const by = (k) => open.filter((o) => o.kind === k).length;
   if (by("supuesto")) blockers.push(`${by("supuesto")} supuesto(s) sin confirmar: confírmalos, o márcalos "(supuesto aceptado)" si la persona los acepta como riesgo`);
+  if (by("propuesto")) blockers.push(`${by("propuesto")} propuesta(s) sin aprobar "(propuesto)": la persona las aprueba (se quita la marca) o las cambia`);
+  if (by("pregunta")) blockers.push(`${by("pregunta")} pregunta(s) abierta(s): resuélvelas, llévalas a Fuera de alcance o acéptalas como riesgo ("(riesgo aceptado)", o una línea en el bloque que lo diga)`);
   if (by("pendiente")) blockers.push(`${by("pendiente")} pendiente(s) escritos (por validar, por definir, TBD…): resuélvelos, llévalos a Fuera de alcance o conviértelos en supuesto aceptado`);
   if (by("hallazgo")) blockers.push(`${by("hallazgo")} hallazgo(s) de revisión sin decidir: cada uno queda aceptado (y llevado al diseño) o descartado`);
   const mermaid = lintMermaid(txt);
@@ -247,7 +289,13 @@ function closeCheck(st, txt) {
 // Versión corta de los bloqueos, para el aviso de inicio de sesión.
 function resumenAbiertos(c) {
   const n = (k) => c.open.filter((o) => o.kind === k).length;
-  const partes = [n("supuesto") && `${n("supuesto")} supuestos`, n("pendiente") && `${n("pendiente")} pendientes`, n("hallazgo") && `${n("hallazgo")} hallazgos sin decidir`].filter(Boolean);
+  const partes = [
+    n("supuesto") && `${n("supuesto")} supuestos`,
+    n("propuesto") && `${n("propuesto")} propuestas sin aprobar`,
+    n("pendiente") && `${n("pendiente")} pendientes`,
+    n("pregunta") && `${n("pregunta")} preguntas abiertas`,
+    n("hallazgo") && `${n("hallazgo")} hallazgos sin decidir`,
+  ].filter(Boolean);
   return partes.length ? partes.join(", ") : c.blockers.join(" · ");
 }
 

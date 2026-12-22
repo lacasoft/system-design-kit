@@ -408,8 +408,10 @@ sin el formato del kit). El aviso de inicio de sesión lo detecta, y `/design-im
 Un diseño en borrador para siempre no sirve de contrato. Cuando todas las secciones tienen
 contenido, la sesión y la línea de estado (`📐 7/7 · por cerrar`) lo dicen, y `/design-close`:
 
-1. corre `close-check`, que lista los supuestos sin confirmar, los pendientes escritos ("por
-   validar", "TBD") y los hallazgos sin decidir, cada uno con su línea;
+1. corre `close-check`, que lista con su línea los supuestos sin confirmar, las propuestas sin
+   aprobar `(propuesto)`, los pendientes escritos ("por validar", "TBD"), las preguntas abiertas y
+   los hallazgos sin decidir. Lo citado como código (`` `(supuesto)` ``) no cuenta. Con un
+   `backlog.md`, suma lo que los sprints dejaron marcado "→ /design";
 2. te los presenta de 3 a 5 a la vez, con la salida más probable ya propuesta. Cada uno termina
    **resuelto**, **aceptado como riesgo** (`(supuesto aceptado)`) o **fuera de alcance**;
 3. registra el cierre y deja `status: cerrado`, `version: 1.0` y la fecha.

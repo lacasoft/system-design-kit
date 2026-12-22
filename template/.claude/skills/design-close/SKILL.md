@@ -11,9 +11,10 @@ Un diseño que nunca se cierra no sirve de contrato: nadie sabe qué está decid
 Las rutas de esta skill (`./design.md`, `.claude/…`) son relativas a la raíz del proyecto, donde está `CLAUDE.md`.
 
 ## 1. Diagnóstico
-- Corre `node .claude/helpers/design-status.cjs close-check`. Da los bloqueos y cada punto abierto con su línea: supuestos `(supuesto)`, pendientes escritos ("por validar", "por definir", "TBD"…) y hallazgos de revisión con `estado: pendiente`.
+- Corre `node .claude/helpers/design-status.cjs close-check`. Da los bloqueos y cada punto abierto con su línea: supuestos `(supuesto)`, propuestas sin aprobar `(propuesto)`, pendientes escritos ("por validar", "por definir", "TBD"…), viñetas de los bloques "Preguntas abiertas" y hallazgos de revisión cuyo estado dice "pendiente" en cualquier parte ("suscripción pendiente").
 - Si el documento no tiene el formato del kit, la salida lo dice: primero `/design-import`.
 - Si hay **secciones sin contenido**, el cierre espera: ofrece `/design <sección>` para la primera y vuelve aquí al terminar.
+- Si existe `backlog.md`, busca en sus *Preguntas abiertas* las líneas sin tachar que dicen `→ /design …`: son aprendizajes de los sprints que todavía no llegaron al diseño. Entran al cierre: los hechos se escriben en su sección y las preguntas se resuelven o se aceptan como riesgo. Al llevarlas, márcalas en el backlog como llevadas a `design.md`.
 - Lee `./design.md` completo. Además de lo que detecta el helper, busca lo que impide usarlo como contrato: contradicciones entre secciones, requisitos no funcionales sin número y componentes sin dueño del estado. Agrégalos a la lista.
 
 ## 2. Resolver lo abierto, por tandas
@@ -28,7 +29,8 @@ Escala (3 abiertos)
 
 Cada punto termina de una de estas formas:
 - **Resuelto:** escribes la respuesta y quitas la marca. Si cambia una decisión, táchala (`~~…~~`) y añade la nueva con fecha.
-- **Aceptado como riesgo:** queda `(supuesto aceptado)` y el riesgo, en una línea. dev-starter-kit lo lleva a *Pendiente de confirmar* del proyecto de código.
+- **Aceptado como riesgo:** queda `(supuesto aceptado)`, o `(riesgo aceptado)` si no es un supuesto, y el riesgo en una línea. dev-starter-kit lo lleva a *Pendiente de confirmar* del proyecto de código. En un bloque de "Preguntas abiertas", una línea que diga que lo restante queda como riesgo aceptado se aplica a todo el bloque.
+- **Propuesta aprobada:** `(propuesto)` pasa a `(propuesto; aceptado al cierre vX.Y)`, o la marca se quita.
 - **Fuera de alcance:** se mueve a *Fuera de alcance* con su razón.
 - **Hallazgo de revisión:** `aceptado` (y llevado a su sección: *Decisiones*, *Arquitectura* o *Escenarios de falla*) o `descartado`, con una razón corta.
 

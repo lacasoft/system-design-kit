@@ -328,3 +328,30 @@ test("start: con DEV_STARTER_KIT local crea la carpeta, corre el instalador y an
   assert.match(r.stdout, /primera sesión importa el diseño/);
   for (const d of [target, kit, s.dir]) fs.rmSync(d, { recursive: true, force: true });
 });
+
+// ---- detección de abiertos: lo que el diseño de Anfitrión enseñó ----
+test("abiertos: (propuesto) cuenta; aceptado o citado como código, no", () => {
+  const txt = completo().replace("- contenido de decisions", "- precio por sucursal (propuesto)\n- cobro manual (propuesto; aceptado al cierre v1.0)\n- lo marcado `(propuesto)` o `(supuesto)` se revisa\n```text\n- ejemplo (supuesto)\n```");
+  assert.deepEqual(openItems(txt).map((o) => o.kind), ["propuesto"]);
+  assert.match(sesion(txt).run("close-check").out, /1 propuesta\(s\) sin aprobar/);
+});
+
+test("abiertos: un hallazgo cuyo estado dice 'pendiente' en cualquier parte sigue abierto", () => {
+  const txt = completo().replace(
+    "<!-- section:ai-review -->",
+    "<!-- section:ai-review -->\n- **F25** salida sin ciclo · **estado: salida aceptada (D29); suscripción pendiente**\n- **F33** LLM · **estado: pago aceptado; medición y timeout pendientes**\n- **F07** plantillas · **estado: ~~pendiente~~ aceptado, aplicado**\n- **F01** RLS · **estado: aceptado, aplicado**"
+  );
+  assert.deepEqual(openItems(txt).map((o) => o.text.slice(4, 7)), ["F25", "F33"]);
+});
+
+test("abiertos: las viñetas de 'Preguntas abiertas' cuentan, salvo resueltas, aceptadas o el bloque aceptado", () => {
+  const bloque = (extra = "") =>
+    completo().replace(
+      "<!-- section:ai-review -->",
+      `<!-- section:ai-review -->\n### Preguntas abiertas / validaciones antes de aprobar\n${extra}- Segmento piloto y número de comercios.\n- ~~Precio~~ (resuelto, D28).\n- Opt-in entre sucursales (riesgo aceptado).\n\n### Fuentes\n- Repositorio de Anfitrión.`
+    );
+  assert.deepEqual(openItems(bloque()).map((o) => o.kind), ["pregunta"], "solo la primera; Fuentes ya no es parte del bloque");
+  assert.deepEqual(openItems(bloque("**Al cierre:** lo que sigue abierto queda como riesgo aceptado.\n")), []);
+  const en = completo().replace("- contenido de scale", "- x\n\n#### Open questions\n- Which region?\n- Payment provider (accepted risk).");
+  assert.deepEqual(openItems(en).map((o) => o.text), ["- Which region?"]);
+});
