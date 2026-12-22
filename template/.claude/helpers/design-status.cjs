@@ -486,8 +486,10 @@ function sprintsReport(sp = sprints()) {
 function guardReason() {
   const st = load();
   if (!st || !st.errors.length) return null;
-  if (st.foreign) return "design.md no tiene ninguna marca de sección: es un documento preparado fuera del kit. No lo edites a mano: recíbelo con la skill design-import, que guarda el original y lo convierte.";
-  return `design.md perdió su estructura: ${st.errors.join("; ")}. Restaura las marcas <!-- section:… --> (una por sección, en orden) sin tocar el contenido de la persona.`;
+  // Sin ninguna marca tras una edición del agente, lo normal es que la edición las borró. Si en
+  // cambio es un documento preparado fuera del kit, se recibe con design-import.
+  const extra = st.foreign ? " Si no es una edición rota sino un documento preparado fuera del kit, no lo repares: recíbelo con la skill design-import, que guarda el original y lo convierte." : "";
+  return `design.md perdió su estructura: ${st.errors.join("; ")}. Restaura las marcas <!-- section:… --> (una por sección, en orden) sin tocar el contenido de la persona.${extra}`;
 }
 
 /** Si se editó un design.md cerrado, el recordatorio de que el cambio lo reabre; si no, null. */

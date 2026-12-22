@@ -290,7 +290,7 @@ test("un design.md sin marcas es un documento externo: se recibe, no se repara",
   assert.ok(parse(ajeno).foreign);
   assert.match(correr("hook", ajeno).out, /\/design-import design\.md/);
   const r = correr("guard", ajeno, (dir) => ({ tool_input: { file_path: path.join(dir, "design.md") } }));
-  assert.match(JSON.parse(r.out).reason, /design-import/);
+  assert.match(JSON.parse(r.out).reason, /perdió su estructura[\s\S]*design-import/, "tras una edición, lo normal es que se rompió; design-import es la alternativa");
   assert.match(correr("close-check", ajeno).out, /design-import/);
 });
 
