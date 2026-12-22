@@ -98,5 +98,9 @@ export default function (pi: ExtensionAPI) {
     if (!tocado) return;
     const reason = status.guardReason();
     if (reason) return { content: [...event.content, { type: "text", text: `⚠️ ${reason}` }] };
+    // Un documento cerrado no se edita sin reabrirlo. Un `bash` que corre `close` o `reopen` también
+    // cambia design.md, pero lo deja en el estado correcto: solo avisan las ediciones directas.
+    const notice = event.toolName === "bash" ? null : status.closedNotice({ pi: true });
+    if (notice) return { content: [...event.content, { type: "text", text: `🔒 ${notice}` }] };
   });
 }

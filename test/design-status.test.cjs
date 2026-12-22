@@ -100,12 +100,13 @@ test("guard: calla si la estructura está bien o si el archivo editado es otro",
 test("statusline muestra el avance", () =>
   assert.match(correr("statusline", rellenar(render({ title: "X" }), ["requirements"])).out, /📐 1\/7 · siguiente: Fuera de alcance/));
 
-test("hook: con el diseño completo da el comando para llevarlo al código", () => {
+test("hook: con el diseño completo no lo deja en borrador: guía al cierre y después al código", () => {
   const todas = ["requirements", "out-of-scope", "scale", "api-data-model", "architecture", "decisions", "failures"];
   const out = correr("hook", rellenar(render({ title: "X" }), todas)).out;
-  assert.match(out, /Diseño completo/);
-  assert.match(out, /\/project-context \S+design\.md/);
-  assert.match(out, /claude --add-dir /);
+  assert.match(out, /Diseño completo, pero sigue en borrador/);
+  assert.match(out, /\/design-close/);
+  assert.match(out, /\/start-project/);
+  assert.doesNotMatch(out, /--add-dir/, "el traspaso ya no pide pasos a mano");
 });
 test("hook: sin el diseño completo no ofrece el traspaso", () =>
   assert.doesNotMatch(correr("hook", rellenar(render({ title: "X" }), ["requirements"])).out, /project-context/));
@@ -178,24 +179,179 @@ test("la plantilla pide la ficha de responsabilidades y los flujos críticos, en
   assert.match(en, /<!-- section:api-data-model -->\n<!-- .*If there are several owners of rules or data, who owns what/);
 });
 
-test("en Pi, el diseño completo se lleva al código con /skill:project-context, sin claude --add-dir", () => {
+test("en Pi, el cierre y el arranque usan /skill:", () => {
   const todas = SECTIONS.map((s) => s.id).filter((id) => id !== "ai-review");
   const completo = rellenar(render({ title: "X" }), todas);
-  for (const accion of ["hook", "report"]) {
-    const pi = correr(accion, completo, {}, enPi).out;
-    assert.match(pi, /abre pi ahí y corre \/skill:project-context .*design\.md/);
-    assert.doesNotMatch(pi, /claude --add-dir/);
-    assert.match(correr(accion, completo).out, /claude --add-dir .* y ahí \/project-context/, "en Claude no cambia");
-  }
+  const pi = correr("hook", completo, {}, enPi).out;
+  assert.match(pi, /\/skill:design-close/);
+  assert.match(pi, /\/skill:start-project/);
+  const cerrado = completo.replace("status: borrador", "status: cerrado\nversion: 1.0");
+  assert.match(correr("report", cerrado, {}, enPi).out, /\/skill:start-project/);
 });
 
-test("en Pi, el diseño completo se lleva al código con /skill:project-context, sin claude --add-dir", () => {
-  const todas = SECTIONS.map((s) => s.id).filter((id) => id !== "ai-review");
-  const completo = rellenar(render({ title: "X" }), todas);
-  for (const accion of ["hook", "report"]) {
-    const pi = correr(accion, completo, {}, enPi).out;
-    assert.match(pi, /abre pi ahí y corre \/skill:project-context .*design\.md/);
-    assert.doesNotMatch(pi, /claude --add-dir/);
-    assert.match(correr(accion, completo).out, /claude --add-dir .* y ahí \/project-context/, "en Claude no cambia");
-  }
+// ---- cierre: un diseño no se queda en borrador ----
+const { openItems, closeCheck, setFrontMatter, nextVersion } = require(HELPER);
+const TODAS = SECTIONS.map((s) => s.id).filter((id) => id !== "ai-review");
+const completo = () => rellenar(render({ title: "X" }), TODAS);
+// Corre varias acciones sobre la misma carpeta y devuelve también el design.md resultante.
+function sesion(design, files = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "design-close-"));
+  if (design !== null) fs.writeFileSync(path.join(dir, "design.md"), design);
+  for (const [f, c] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), c);
+  const { PI_CODING_AGENT, ...base } = process.env;
+  const run = (...args) => {
+    const r = spawnSync("node", [HELPER, ...args], { input: "{}", encoding: "utf8", env: { ...base, CLAUDE_PROJECT_DIR: dir } });
+    return { code: r.status, out: (r.stdout || "") + (r.stderr || "") };
+  };
+  return { dir, run, doc: () => fs.readFileSync(path.join(dir, "design.md"), "utf8") };
+}
+
+test("abiertos: supuestos, pendientes escritos y hallazgos sin decidir; lo tachado y lo aceptado no cuentan", () => {
+  const txt = completo()
+    .replace("- contenido de scale", "- 10k usuarios (supuesto)\n- 5 KB por objeto (supuesto aceptado)\n- ~~retención 1 año (supuesto)~~\n- región por validar\n- todo el tráfico entra por la API")
+    .replace("<!-- section:ai-review -->", "<!-- section:ai-review -->\n### 2026-12-01 — pagos\n1. timeout → consultar · **estado: pendiente**\n2. caché fría → precalentar · **estado: aceptado**");
+  const items = openItems(txt);
+  assert.deepEqual(items.map((i) => i.kind).sort(), ["hallazgo", "pendiente", "supuesto"]);
+  assert.ok(items.every((i) => i.line > 0));
+});
+
+test("close-check: bloquea con secciones vacías y con abiertos; sin bloqueos sale con 0", () => {
+  const vacio = sesion(render({ title: "X" }));
+  const r = vacio.run("close-check");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /secciones sin contenido/);
+  const abierto = sesion(completo().replace("- contenido de scale", "- 10k usuarios (supuesto)"));
+  assert.match(abierto.run("close-check").out, /1 supuesto\(s\) sin confirmar/);
+  const listo = sesion(completo());
+  const ok = listo.run("close-check");
+  assert.equal(ok.code, 0);
+  assert.match(ok.out, /Nada impide cerrarlo/);
+  assert.match(ok.out, /sin diagrama de arquitectura/, "avisa, sin bloquear");
+});
+
+test("close: no cierra con bloqueos; sin ellos pone status, versión y fecha", () => {
+  const abierto = sesion(completo().replace("- contenido de scale", "- región TBD"));
+  assert.equal(abierto.run("close").code, 1);
+  assert.match(abierto.doc(), /^status: borrador$/m, "no tocó el documento");
+  const s = sesion(completo());
+  assert.equal(s.run("close").code, 0);
+  assert.match(s.doc(), /^status: cerrado$/m);
+  assert.match(s.doc(), /^version: 1\.0$/m);
+  assert.match(s.doc(), /^closed: \d{4}-\d{2}-\d{2}$/m);
+  assert.match(s.run("statusline").out, /cerrado v1\.0/);
+});
+
+test("reopen vuelve a borrador y el siguiente cierre sube la versión", () => {
+  const s = sesion(completo());
+  s.run("close");
+  assert.match(s.run("reopen").out, /v1\.1/);
+  assert.match(s.doc(), /^status: borrador$/m);
+  assert.match(s.doc(), /^version: 1\.0$/m, "conserva la última versión cerrada");
+  s.run("close");
+  assert.match(s.doc(), /^version: 1\.1$/m);
+  assert.equal(nextVersion(""), "1.0");
+  assert.equal(nextVersion("2.9"), "2.10");
+});
+
+test("en inglés, el cierre escribe status: closed", () => {
+  const s = sesion(rellenar(render({ title: "X", language: "en" }), TODAS));
+  s.run("close");
+  assert.match(s.doc(), /^status: closed$/m);
+});
+
+test("documentos cerrados a mano (vigente, aprobado) cuentan como cerrados", () => {
+  assert.ok(parse(completo().replace("status: borrador", "status: vigente")).closed);
+  assert.ok(!parse(completo()).closed);
+});
+
+test("guard: editar un design.md cerrado avisa que lo reabre, sin bloquear", () => {
+  const cerrado = setFrontMatter(completo(), { status: "cerrado", version: "1.0" });
+  const r = correr("guard", cerrado, (dir) => ({ tool_input: { file_path: path.join(dir, "design.md") } }));
+  const d = JSON.parse(r.out);
+  assert.equal(d.decision, undefined);
+  assert.match(d.hookSpecificOutput.additionalContext, /reopen/);
+});
+
+test("statusline: con todo lleno y sin cerrar dice 'por cerrar'", () =>
+  assert.match(correr("statusline", completo()).out, /7\/7 · por cerrar/));
+
+// ---- documento preparado fuera del kit ----
+test("sin design.md y con system.md, el hook propone /design-import", () => {
+  const s = sesion(null, { "system.md": "# Mi sistema\n\nRequisitos: …" });
+  assert.match(s.run("hook").out, /\/design-import system\.md/);
+  assert.match(s.run("statusline").out, /system\.md por recibir/);
+});
+test("con la plantilla vacía y system.md, propone importarlo en vez de entrevistar de cero", () => {
+  const s = sesion(render({ title: "X" }), { "system.md": "# Mi sistema" });
+  assert.match(s.run("hook").out, /\/design-import system\.md/);
+});
+test("un design.md sin marcas es un documento externo: se recibe, no se repara", () => {
+  const ajeno = "# Diseño de pagos\n\n## Contexto\nalgo\n";
+  assert.ok(parse(ajeno).foreign);
+  assert.match(correr("hook", ajeno).out, /\/design-import design\.md/);
+  const r = correr("guard", ajeno, (dir) => ({ tool_input: { file_path: path.join(dir, "design.md") } }));
+  assert.match(JSON.parse(r.out).reason, /perdió su estructura[\s\S]*design-import/, "tras una edición, lo normal es que se rompió; design-import es la alternativa");
+  assert.match(correr("close-check", ajeno).out, /design-import/);
+});
+
+// ---- del diseño al código ----
+test("start: exige el diseño cerrado (o --allow-draft) y arma el comando de dev-starter-kit con --design", () => {
+  const borrador = sesion(completo());
+  const r = borrador.run("start", "--dir", "../app", "--stack", "backend/nestjs", "--print");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /\/design-close/);
+  const ok = borrador.run("start", "--dir", "../app", "--stack", "backend/nestjs:apps/api,frontend/nextjs:apps/web", "--print", "--allow-draft", "--pi");
+  assert.equal(ok.code, 0);
+  assert.match(ok.out, /npx -y github:lacasoft\/dev-starter-kit#v\d+\.\d+\.\d+ --stack backend\/nestjs:apps\/api,frontend\/nextjs:apps\/web --design \S+design\.md --yes --pi/);
+  assert.match(borrador.run("start", "--dir", "../app", "--stack", "nestjs", "--print", "--allow-draft").out, /formato inválido/);
+  assert.match(borrador.run("start", "--dir", ".", "--stack", "backend/nestjs", "--print", "--allow-draft").out, /su propia carpeta/);
+});
+
+test("start: con DEV_STARTER_KIT local crea la carpeta, corre el instalador y anota el proyecto en el diseño", () => {
+  const kit = fs.mkdtempSync(path.join(os.tmpdir(), "fake-kit-"));
+  // Instalador falso: deja constancia de sus argumentos en la carpeta donde lo corren.
+  fs.writeFileSync(path.join(kit, "install.js"), "require('fs').writeFileSync('args.json', JSON.stringify(process.argv.slice(2)))");
+  const s = sesion(setFrontMatter(completo(), { status: "cerrado", version: "1.0" }));
+  const { PI_CODING_AGENT, ...base } = process.env;
+  const nombre = `codigo-${path.basename(kit)}`;
+  const r = spawnSync("node", [HELPER, "start", "--dir", `../${nombre}`, "--stack", "backend/nestjs"], {
+    encoding: "utf8",
+    env: { ...base, CLAUDE_PROJECT_DIR: s.dir, DEV_STARTER_KIT: kit },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const target = path.resolve(s.dir, "..", nombre);
+  const args = JSON.parse(fs.readFileSync(path.join(target, "args.json"), "utf8"));
+  assert.deepEqual(args.slice(0, 3), ["--stack", "backend/nestjs", "--design"]);
+  assert.equal(args[3], path.join(s.dir, "design.md"));
+  assert.ok(fs.existsSync(path.join(target, ".git")), "inicia el repo");
+  assert.match(s.doc(), new RegExp(`^project: \\.\\./${nombre}$`, "m"));
+  assert.match(r.stdout, /primera sesión importa el diseño/);
+  for (const d of [target, kit, s.dir]) fs.rmSync(d, { recursive: true, force: true });
+});
+
+// ---- detección de abiertos: lo que el diseño de Anfitrión enseñó ----
+test("abiertos: (propuesto) cuenta; aceptado o citado como código, no", () => {
+  const txt = completo().replace("- contenido de decisions", "- precio por sucursal (propuesto)\n- cobro manual (propuesto; aceptado al cierre v1.0)\n- lo marcado `(propuesto)` o `(supuesto)` se revisa\n```text\n- ejemplo (supuesto)\n```");
+  assert.deepEqual(openItems(txt).map((o) => o.kind), ["propuesto"]);
+  assert.match(sesion(txt).run("close-check").out, /1 propuesta\(s\) sin aprobar/);
+});
+
+test("abiertos: un hallazgo cuyo estado dice 'pendiente' en cualquier parte sigue abierto", () => {
+  const txt = completo().replace(
+    "<!-- section:ai-review -->",
+    "<!-- section:ai-review -->\n- **F25** salida sin ciclo · **estado: salida aceptada (D29); suscripción pendiente**\n- **F33** LLM · **estado: pago aceptado; medición y timeout pendientes**\n- **F07** plantillas · **estado: ~~pendiente~~ aceptado, aplicado**\n- **F01** RLS · **estado: aceptado, aplicado**"
+  );
+  assert.deepEqual(openItems(txt).map((o) => o.text.slice(4, 7)), ["F25", "F33"]);
+});
+
+test("abiertos: las viñetas de 'Preguntas abiertas' cuentan, salvo resueltas, aceptadas o el bloque aceptado", () => {
+  const bloque = (extra = "") =>
+    completo().replace(
+      "<!-- section:ai-review -->",
+      `<!-- section:ai-review -->\n### Preguntas abiertas / validaciones antes de aprobar\n${extra}- Segmento piloto y número de comercios.\n- ~~Precio~~ (resuelto, D28).\n- Opt-in entre sucursales (riesgo aceptado).\n\n### Fuentes\n- Repositorio de Anfitrión.`
+    );
+  assert.deepEqual(openItems(bloque()).map((o) => o.kind), ["pregunta"], "solo la primera; Fuentes ya no es parte del bloque");
+  assert.deepEqual(openItems(bloque("**Al cierre:** lo que sigue abierto queda como riesgo aceptado.\n")), []);
+  const en = completo().replace("- contenido de scale", "- x\n\n#### Open questions\n- Which region?\n- Payment provider (accepted risk).");
+  assert.deepEqual(openItems(en).map((o) => o.text), ["- Which region?"]);
 });

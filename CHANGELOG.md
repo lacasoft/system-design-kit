@@ -4,6 +4,32 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/) y [SemVer](htt
 
 ## [No publicado]
 
+## [1.7.0] - 2026-12-22
+
+Ningún diseño se queda en borrador, un documento ya escrito se recibe y se revisa, y el paso al código es un solo comando.
+
+### Notas de actualización
+- `npx -y github:lacasoft/system-design-kit#v1.7.0 --update --yes`. `design.md` no se toca y sigue siendo válido. Los documentos que marcabas a mano como `vigente` o `aprobado` cuentan como cerrados.
+- `/start-project` necesita dev-starter-kit 3.9.0 (la versión que entiende `--design`).
+
+### Added
+- **`/design-close`: cerrar el documento.** Con todas las secciones llenas, la sesión y la línea de estado (`📐 7/7 · por cerrar`) lo proponen.
+  - `design-status.cjs close-check` lista con su línea cada supuesto sin confirmar, cada propuesta sin aprobar `(propuesto)`, cada pendiente escrito ("por validar", "por definir", "TBD"), cada viñeta de un bloque "Preguntas abiertas" y cada hallazgo cuyo estado dice "pendiente" en cualquier parte ("suscripción pendiente"). No cuenta lo tachado, lo citado como código ni lo aceptado (`(supuesto aceptado)`, `(riesgo aceptado)`, o un bloque de preguntas que declara lo restante como riesgo aceptado). Probado contra un diseño real de 842 líneas: encontró 40 puntos abiertos, contra 27 de la primera versión.
+  - Con un `backlog.md`, la skill también lleva al diseño lo que los sprints dejaron marcado "→ /design".
+  - La skill los resuelve con la persona de 3 a 5 por tanda: resuelto, aceptado como riesgo o fuera de alcance.
+  - `close` solo cierra sin bloqueos: `status: cerrado` (`closed` en inglés), `version`, `closed` y `updated`. `reopen` vuelve a borrador, y el siguiente cierre sube la versión (1.0 → 1.1).
+  - Editar un documento cerrado avisa que el cambio lo reabre, en Claude Code y en Pi.
+- **`/design-import`: recibir un documento ya escrito.** Un `system.md` (o `system-design.md`, `design-doc.md`, o un `design.md` sin marcas) se convierte a `design.md` con sus palabras. El original se guarda y el documento se revisa contra el criterio de cada sección: completa, parcial o ausente, qué falta y qué se contradice. La recepción queda en *Revisión con IA*. El aviso de inicio de sesión y el instalador lo detectan.
+- **`/start-project`: del diseño cerrado al proyecto de código, sin pasos intermedios.** Propone la carpeta y el stack a partir de lo que decidió el diseño y, al confirmar, `design-status.cjs start` crea la carpeta, inicia git e instala dev-starter-kit con `--design`. La primera sesión de código importa el diseño sola, sin `--add-dir`, y `design.md` anota `project:`. `--print` muestra el comando y `DEV_STARTER_KIT=<carpeta>` usa una copia local del kit.
+- **Un kit que ayuda, no que restringe.** Scraping, automatización de navegador, APIs no documentadas, ingeniería inversa y técnicas antibloqueo se diseñan como cualquier otra integración, sin vetos ni condiciones que la persona no puso.
+  - El catálogo de componentes suma el **extractor** y la **capa antibloqueo**, con su ficha.
+  - La lente `fallas` busca la fragilidad de la extracción: cambios de estructura, bloqueos, desafíos y sesiones.
+  - La revisión no trata un patrón como hallazgo, y el riesgo legal no entra salvo que la persona lo pida.
+
+### Changed
+- **`.env` y `.env.local`.** `.env` (y `.env.development`, `.env.production`, `.env.staging`, `.env.test`) no se lee ni se edita. `.env.local` y `.env.*.local` sí: Claude los crea, edita y usa. Antes, `Read(./.env.*)` bloqueaba también `.env.local`. El instalador agrega `.env`, `.env.local` y `.env.*.local` al `.gitignore`.
+- El aviso de diseño completo ya no da el comando manual (`claude --add-dir` + `/project-context`): guía a cerrar y después a `/start-project`. El camino manual sigue documentado en el README y en la skill.
+
 ## [1.6.0] - 2026-11-03
 
 ### Notas de actualización

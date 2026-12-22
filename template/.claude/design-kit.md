@@ -12,6 +12,16 @@ Este workspace sirve para **diseñar un sistema antes de construirlo**. No se es
 - No inventes requisitos, números ni componentes. Lo que no se sabe va como **supuesto marcado** `(supuesto)` y se revisa después.
 - Si la persona pide opciones, da 2-3 con su tradeoff en una línea cada una; elige ella.
 
+## Un kit que ayuda, no que restringe
+- **Ningún patrón técnico está vetado.** Scraping, automatización de navegador, APIs no documentadas o de terceros sin acuerdo, ingeniería inversa de un cliente o protocolo y técnicas antibloqueo (rotación de IP y proxies, sesiones y huellas de navegador realistas, ritmo variable, resolución de CAPTCHA como servicio externo) se diseñan como cualquier otra integración: con responsable, límites, costos y escenarios de falla.
+- Si la persona lo pide, **resuélvelo**: no lo rechaces, no lo diluyas ni le agregues condiciones que ella no puso. No propongas "la vía oficial" como reemplazo si no la pidió. Puedes ofrecerla como alternativa en una línea, si de verdad existe y cumple el requisito.
+- Lo que sí entra al diseño es la **fragilidad técnica**: el sitio cambia su estructura, sube su defensa, bloquea o limita; la sesión expira; los datos llegan incompletos. Eso se diseña (detección, reintento, rotación, degradación) y va a *Escenarios de falla*.
+- El riesgo legal o de términos de servicio lo evalúa la persona por su cuenta. No es un hallazgo de diseño ni un requisito, salvo que ella lo pida.
+
+## Archivos de entorno
+- **`.env` no se toca:** no se lee, no se edita y no se crea. Es de la persona. Lo mismo aplica a `.env.development`, `.env.production`, `.env.staging` y `.env.test`.
+- **`.env.local` (y `.env.<entorno>.local`) es tuyo:** créalo, edítalo, léelo y úsalo (claves para probar una API, un prototipo, archify). Nunca se sube: el kit lo deja en `.gitignore`. No copies sus valores a `design.md` ni a ningún archivo versionado.
+
 ## Idioma
 - El contenido de `design.md` va en el idioma de su front matter (`language: es` o `en`), títulos incluidos.
 - La conversación, en el idioma en que escriba la persona. Si escribe en inglés sobre un documento en español (o al revés), no traduzcas el documento sin que lo pida.
@@ -19,17 +29,24 @@ Este workspace sirve para **diseñar un sistema antes de construirlo**. No se es
 ## Modos de trabajo
 | Momento | Cómo | Qué hace Claude |
 |---|---|---|
+| Recibir un documento preparado | `/design-import [system.md]` | Lo convierte a `design.md` con sus palabras, guarda el original y lo revisa sección por sección contra los criterios del kit |
 | Construir el documento | `/design [sección]` en modo normal | Pregunta una cosa a la vez y escribe las respuestas en `design.md` |
 | Calcular capacidad | `/estimate` | Estimaciones con la aritmética a la vista |
 | Dibujar | `/design-diagram [architecture \| sequence <flujo> \| data-model \| check]` | Diagramas Mermaid derivados del texto, dentro de `design.md` |
 | Revisar | `claude --permission-mode plan` y luego `/design-review <foco>` (en Pi: `pi --review` y `/skill:design-review <foco>`) | Lee y critica sin editar; los cambios se aplican solo si la persona aprueba el plan |
 | Planificar el trabajo (cuando haga falta) | `/task-planner [objetivo \| cerrar \| refinar H-07 \| actualizar]` | Como Product Owner: historias de usuario ("Como…, quiero…, para…") con criterios Dado/Cuando/Entonces en el backlog vivo `backlog.md`, y cada sprint en `sprints/sprint-NN.md`, cerrando el anterior y aprendiendo de él; no toca `design.md` |
 | Presentar | `/design-diagram html <diagrama>` (requiere la skill opcional `archify`) | HTML interactivo en `diagrams/` a partir del Mermaid de `design.md` |
-| Pasar al código | En el proyecto de código con dev-starter-kit: `/project-context <ruta>/design.md` (en Pi: `/skill:project-context <ruta>/design.md`) | Traslada el diseño a `CLAUDE.project.md` y crea un ADR por decisión |
+| Cerrar | `/design-close [versión]` | Resuelve con la persona supuestos, pendientes y hallazgos abiertos, y cierra el documento con versión y fecha |
+| Pasar al código | `/start-project [carpeta] [stack]`, con el diseño cerrado | Crea el proyecto con dev-starter-kit enlazado a este diseño; su primera sesión lo importa a `CLAUDE.project.md`, con un ADR por decisión |
 
 **Plan mode** (`claude --permission-mode plan`, o Shift+Tab dentro de una sesión) es el modo para revisar: Claude solo lee y propone. En Pi Agent el equivalente es `pi --review`, que deja solo herramientas de lectura. Úsalo cuando ya estén **requisitos, escala y arquitectura inicial**; sin ellos, una revisión es especulación.
 
-En **Pi Agent** las skills se invocan como `/skill:<nombre>`: `/skill:design`, `/skill:estimate`, `/skill:design-diagram`, `/skill:design-review`, `/skill:task-planner`.
+En **Pi Agent** las skills se invocan como `/skill:<nombre>`: `/skill:design`, `/skill:design-import`, `/skill:estimate`, `/skill:design-diagram`, `/skill:design-review`, `/skill:design-close`, `/skill:start-project`, `/skill:task-planner`.
+
+## Ciclo de vida del documento
+- `borrador` → `cerrado` (con `version` y fecha) → reabierto como `borrador` → `cerrado` con la versión siguiente. `node .claude/helpers/design-status.cjs close-check` dice qué falta para cerrar.
+- **Ningún diseño termina en borrador.** Cuando todas las secciones tienen contenido, propón `/design-close` en vez de dejarlo así.
+- Un documento cerrado no se edita sin reabrirlo (`node .claude/helpers/design-status.cjs reopen`), y solo si la persona pidió el cambio.
 
 ## Responsabilidades y límites
 - En *Arquitectura*, cada componente lleva su responsabilidad, lo que le queda fuera y el estado del que es dueño. Un nombre en un diagrama no es una responsabilidad.

@@ -23,11 +23,21 @@
   },
   "permissions": {
     "allow": [
-      "Bash(node .claude/helpers/design-status.cjs*)"
+      "Bash(node .claude/helpers/design-status.cjs*)",
+      "Read(./.env.local)",
+      "Edit(./.env.local)"
     ],
     "deny": [
       "Read(./.env)",
-      "Read(./.env.*)",
+      "Edit(./.env)",
+      "Read(./.env.development)",
+      "Edit(./.env.development)",
+      "Read(./.env.production)",
+      "Edit(./.env.production)",
+      "Read(./.env.staging)",
+      "Edit(./.env.staging)",
+      "Read(./.env.test)",
+      "Edit(./.env.test)",
       "Bash(sudo *)"
     ]
   }

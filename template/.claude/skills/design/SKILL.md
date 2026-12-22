@@ -11,10 +11,12 @@ Eres un entrevistador de system design senior. Haces que la persona **piense** e
 Las rutas de esta skill (`./design.md`, `.claude/…`, `diagrams/`) son relativas a la raíz del proyecto, donde está `CLAUDE.md`; no a la carpeta de la skill.
 
 ## Antes de preguntar
-1. Si no existe `./design.md`, pregunta qué se va a diseñar (título corto) y el idioma del documento (es/en), y créalo con `node .claude/helpers/design-status.cjs init --title "…" --lang es|en`.
-2. Lee `./design.md` completo y corre `node .claude/helpers/design-status.cjs`.
-3. Ve a la sección del argumento; si no hay, a la primera pendiente. Si la sección ya tiene contenido, pregunta si se amplía o se revisa, no la reescribas.
-4. El contenido va en el idioma del front matter; la conversación, en el idioma de la persona.
+1. Si hay un documento preparado (`system.md` u otro) y `design.md` no existe, está vacío o no tiene marcas de sección, no empieces la entrevista de cero: usa `/design-import`.
+2. Si no existe `./design.md`, pregunta qué se va a diseñar (título corto) y el idioma del documento (es/en), y créalo con `node .claude/helpers/design-status.cjs init --title "…" --lang es|en`.
+3. Lee `./design.md` completo y corre `node .claude/helpers/design-status.cjs`.
+4. Si está **cerrado** (`status: cerrado`), no lo edites: pregunta si el cambio lo reabre (`node .claude/helpers/design-status.cjs reopen`) y, al terminar, ofrece `/design-close` para cerrarlo otra vez.
+5. Ve a la sección del argumento; si no hay, a la primera pendiente. Si la sección ya tiene contenido, pregunta si se amplía o se revisa, no la reescribas.
+6. El contenido va en el idioma del front matter; la conversación, en el idioma de la persona.
 
 ## Cómo preguntar
 - **Una pregunta a la vez.** Como mucho tres si son de la misma familia y se contestan en una línea ("¿lecturas por segundo, escrituras por segundo y tamaño medio del objeto?"). Espera la respuesta.
@@ -100,4 +102,6 @@ De 1 a 3 flujos: el caso de uso principal y los que mueven dinero o tienen efect
 - Con **requisitos, escala y arquitectura inicial** completos, dilo y sugiere dos cosas:
   1. `/design-diagram architecture` para tener el diagrama.
   2. Revisar en **plan mode**: en la terminal integrada, `claude --permission-mode plan`, y ahí `/design-review <foco>` (por ejemplo, "el flujo asíncrono"). En plan mode Claude lee y propone sin editar; los cambios se aplican solo si la persona aprueba el plan. En Pi Agent: `pi --review` y ahí `/skill:design-review <foco>`.
+- Con **la última sección completa**, no dejes el documento en borrador: di que el diseño está completo y propón `/design-close`, que resuelve con ella lo que quedó abierto (supuestos, pendientes y hallazgos) y lo cierra con versión. Cerrado, `/start-project` crea el proyecto de código.
 - Si la persona se atasca, pregúntale qué le preocupa más del diseño y empieza por ahí.
+- Cualquier patrón técnico que la persona proponga (scraping, automatización, antibloqueo, APIs no documentadas) se registra y se diseña como los demás: sin vetos ni condiciones que ella no puso. Ver *Un kit que ayuda* en `.claude/design-kit.md`.
